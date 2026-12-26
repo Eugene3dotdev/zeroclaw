@@ -17,7 +17,7 @@ ignore = [
     # zeroclaw-tools -> fantoccini 0.22.1 -> webdriver 0.53.0, the sole Cargo.lock dependent
     # of cookie 0.16.2, requests cookie ^0.16 with default_features = false, features = [].
     # All other dependents use patched cookie 0.18.3. Remove when webdriver moves past
-    # cookie 0.16 (https://linear.app/cellkinetica/issue/TEO-1744).
+    # cookie 0.16 (TEO-1744 follow-up).
 
     # ── Still present in Cargo.lock though no longer in cargo-deny's resolved
     # graph (removed from deny.toml in this same PR); audit-only, tracked in
