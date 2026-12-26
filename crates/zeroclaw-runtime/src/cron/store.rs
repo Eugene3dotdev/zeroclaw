@@ -795,6 +795,18 @@ pub(crate) fn update_job_authorized<G>(
     // unrelated patch (e.g. toggling `enabled`) must not re-persist the
     // resolved config value into the column and recreate a second owner.
     with_initialized_connection(config, |connection| {
+        #[cfg(test)]
+        if PATCH_WRITER_WAIT.with(|sender| sender.borrow().is_some()) {
+            connection.busy_handler(Some(|attempt| {
+                PATCH_WRITER_WAIT.with(|sender| {
+                    if let Some(sender) = sender.borrow_mut().take() {
+                        let _ = sender.send(());
+                    }
+                });
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                attempt < 500
+            }))?;
+        }
         let tx = begin_immediate(connection, "job patch")?;
         let conn = &tx;
         let mut job = get_job_raw_on(conn, job_id)?;
@@ -2209,7 +2221,7 @@ fn with_existing_initialized_connection<T>(
 
 pub(super) fn with_initialized_connection<T>(
     config: &Config,
-    f: impl FnOnce(&Connection) -> Result<T>,
+    f: impl FnOnce(&mut Connection) -> Result<T>,
 ) -> Result<T> {
     let db_path = cron_db_path(config);
     #[cfg(test)]
@@ -2231,11 +2243,11 @@ pub(super) fn with_initialized_connection<T>(
         })?;
     }
 
-    let conn = Connection::open(&db_path)
+    let mut conn = Connection::open(&db_path)
         .with_context(|| format!("Failed to open cron DB: {}", db_path.display().to_string()))?;
     initialize_schema(&conn, config)?;
 
-    f(&conn)
+    f(&mut conn)
 }
 
 fn apply_run_completion_state(
@@ -2497,18 +2509,6 @@ const MIGRATION_CONTENTION_CONTEXT: &str = concat!(
 /// it — unlike a deferred transaction's read-to-write upgrade, which SQLite
 /// fails immediately without consulting the busy handler.
 fn begin_immediate<'c>(conn: &'c Connection, phase: &str) -> Result<Transaction<'c>> {
-    #[cfg(test)]
-    if phase == "job patch" && PATCH_WRITER_WAIT.with(|sender| sender.borrow().is_some()) {
-        conn.busy_handler(Some(|attempt| {
-            PATCH_WRITER_WAIT.with(|sender| {
-                if let Some(sender) = sender.borrow_mut().take() {
-                    let _ = sender.send(());
-                }
-            });
-            std::thread::sleep(std::time::Duration::from_millis(10));
-            attempt < 500
-        }))?;
-    }
     Transaction::new_unchecked(conn, TransactionBehavior::Immediate)
         .with_context(|| format!("Failed to begin cron {phase} transaction"))
 }
