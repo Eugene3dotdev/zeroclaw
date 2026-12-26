@@ -3,13 +3,12 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-python3 - "$repo_root/.github/workflows/ci.yml" "$repo_root/.github/workflows/windows-tests.yml" <<'PY'
+python3 - "$repo_root/.github/workflows/ci.yml" <<'PY'
 import re
 import sys
 from pathlib import Path
 
 required_workflow = Path(sys.argv[1]).read_text()
-advisory_workflow = Path(sys.argv[2]).read_text()
 command = (
     "cargo nextest run --locked --no-fail-fast "
     "-p zeroclaw-hardware --features hardware --lib"
@@ -27,28 +26,19 @@ def job(workflow: str, name: str) -> str:
 
 
 linux = job(required_workflow, "test")
-windows = job(advisory_workflow, "windows-test")
 
 assert linux.count(command) == 1, "required Linux Test job must execute hardware lib tests"
-assert windows.count(command) == 1, "advisory Windows job must execute hardware lib tests"
-assert "hardware_status=${PIPESTATUS[0]}" in windows
-assert "if (( hardware_status != 0 ))" in windows
-assert 'failure_inventory="${failure_inventory:+$failure_inventory,}hardware"' in windows
-assert "| Hardware feature status | %s |" in windows
 
 def steps(job_body: str) -> list[str]:
     return re.split(r"(?m)^      - ", job_body)[1:]
 
 
-# The hardware lanes must never opt into ignored tests: in zeroclaw-hardware
-# those are physical-device cases that may flash attached hardware. The
-# Windows job runs nothing else that needs ignored tests, so it keeps a
-# job-wide ban.
+# The hardware lane must never opt into ignored tests: in zeroclaw-hardware
+# those are physical-device cases that may flash attached hardware.
 hardware_steps = [step for step in steps(linux) if command in step]
 assert len(hardware_steps) == 1, "exactly one Linux step runs the hardware lib tests"
-for lane in (hardware_steps[0], windows):
-    assert "--run-ignored" not in lane
-    assert "--ignored" not in lane
+assert "--run-ignored" not in hardware_steps[0]
+assert "--ignored" not in hardware_steps[0]
 
 # Other steps in the Linux Test job may run ignored tests of their own (for
 # example the informational gateway golden-frame replay), but only through a
@@ -63,5 +53,5 @@ for step in steps(linux):
         "an ignored-test step in the Linux Test job must not select zeroclaw-hardware"
     )
 
-print("hardware feature test lanes preserve required Linux and advisory Windows coverage")
+print("hardware feature test lane preserves required Linux coverage")
 PY

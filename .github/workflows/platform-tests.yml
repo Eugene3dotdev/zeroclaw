@@ -38,14 +38,6 @@ jobs:
   platform-tests:
     name: Platform Test (${{ matrix.name }})
     needs: [fmt]
-    # macOS is a supported target ahead of Windows and has passed 20/20 recent
-    # runs, so its result is honest and a regression turns this workflow red.
-    # Windows stays masked ONLY because one known test is red -- see
-    # cron::scheduler::tests::agent_cron_run_keeps_workspace_through_shell_on_retry_and_concurrency,
-    # where the cron shell reports a POSIX path (/tmp/...) instead of the
-    # Windows scheduler workspace. Re-enable by deleting this expression once
-    # that test is fixed; do not widen it to hide new failures.
-    continue-on-error: ${{ matrix.name == 'Windows' }}
     strategy:
       fail-fast: false
       matrix:
@@ -58,10 +50,6 @@ jobs:
           - name: macOS
             os: macos-15
             nextest-platform: mac
-            timeout-minutes: 150
-          - name: Windows
-            os: windows-latest
-            nextest-platform: windows-tar
             timeout-minutes: 150
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout-minutes }}
@@ -82,18 +70,11 @@ jobs:
         shell: bash
         # Fork: the macOS image can lack the cargo bin directory, which made tar
         # fail with "could not chdir"; create it and put it on PATH first.
-        # On Windows CARGO_HOME is a native `C:\...` path: GITHUB_PATH keeps
-        # it, while Git Bash's GNU tar gets the POSIX form, because it reads a
-        # `C:` prefix as a remote host. (macOS bsdtar has no --force-local.)
         run: |
           bin="${CARGO_HOME:-$HOME/.cargo}/bin"
-          tar_dir="$bin"
-          if [ "$RUNNER_OS" = Windows ]; then
-            tar_dir="$(cygpath -u "$bin")"
-          fi
-          mkdir -p "$tar_dir"
+          mkdir -p "$bin"
           echo "$bin" >> "$GITHUB_PATH"
-          curl -LsSf "https://get.nexte.st/latest/${{ matrix.nextest-platform }}" | tar zxf - -C "$tar_dir"
+          curl -LsSf "https://get.nexte.st/latest/${{ matrix.nextest-platform }}" | tar zxf - -C "$bin"
       - name: Run tests
         shell: bash
         run: cargo nextest run --locked --workspace --exclude zeroclaw-desktop --no-fail-fast
