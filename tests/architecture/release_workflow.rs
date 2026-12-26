@@ -3220,10 +3220,18 @@ fn scoop_credential_canary_fails_closed_without_weakening_generic_dry_runs() {
     );
     let canary_resolve_job = yaml_block(&canary_workflow, "  latest-release:\n");
     assert!(
+        canary_resolve_job
+            .lines()
+            .any(|line| { line == "    if: github.repository == 'zeroclaw-labs/zeroclaw'" }),
+        "the Scoop canary tag resolver must be scoped to upstream releases so forks without releases do not fail"
+    );
+    assert!(
         !canary_resolve_job.lines().any(|line| {
-            line.starts_with("    if:") || line.starts_with("    continue-on-error:")
+            (line.starts_with("    if:")
+                && line != "    if: github.repository == 'zeroclaw-labs/zeroclaw'")
+                || line.starts_with("    continue-on-error:")
         }),
-        "the Scoop canary tag resolver must run and fail closed on every scheduled invocation"
+        "the Scoop canary tag resolver must fail closed on every upstream scheduled invocation"
     );
     let canary_job = yaml_block(&canary_workflow, "  rehearse:\n");
     assert!(

@@ -6025,7 +6025,7 @@ mod tests {
         let polls = std::cell::RefCell::new(Vec::new());
         let started = Instant::now();
         let woke = poll_input_or_transport(
-            Duration::from_millis(40),
+            Duration::from_millis(80),
             Duration::from_millis(10),
             |slice| {
                 polls.borrow_mut().push(slice);
@@ -6036,9 +6036,11 @@ mod tests {
         )
         .expect("poll");
         assert!(!woke);
-        assert!(started.elapsed() >= Duration::from_millis(40));
+        assert!(started.elapsed() >= Duration::from_millis(80));
         let polls = polls.borrow();
-        assert!(polls.len() >= 4);
+        // macOS VM runners coalesce 10 ms sleeps, so assert multi-slice
+        // waiting rather than an exact `timeout / slice` count.
+        assert!(polls.len() >= 2);
         assert!(
             polls
                 .iter()

@@ -210,6 +210,15 @@ impl AwsCredentials {
 
     /// Fetch credentials from EC2 IMDSv2 instance metadata service.
     async fn from_imds() -> anyhow::Result<Self> {
+        if std::env::var("AWS_EC2_METADATA_DISABLED")
+            .ok()
+            .is_some_and(|v| v.eq_ignore_ascii_case("true") || v == "1")
+        {
+            anyhow::bail!(
+                "EC2 IMDS disabled via AWS_EC2_METADATA_DISABLED; AWS credentials not set"
+            );
+        }
+
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(3))
             .build()?;
@@ -220,6 +229,7 @@ impl AwsCredentials {
             .header("X-aws-ec2-metadata-token-ttl-seconds", "21600")
             .send()
             .await?
+            .error_for_status()?
             .text()
             .await?;
 
@@ -229,6 +239,7 @@ impl AwsCredentials {
             .header("X-aws-ec2-metadata-token", &token)
             .send()
             .await?
+            .error_for_status()?
             .text()
             .await?;
         let role = role.trim().to_string();
@@ -244,6 +255,7 @@ impl AwsCredentials {
             .header("X-aws-ec2-metadata-token", &token)
             .send()
             .await?
+            .error_for_status()?
             .json()
             .await?;
 
@@ -288,8 +300,8 @@ impl AwsCredentials {
             .send()
             .await
         {
-            Ok(resp) => resp.text().await.unwrap_or_default(),
-            Err(_) => String::new(),
+            Ok(resp) if resp.status().is_success() => resp.text().await.unwrap_or_default(),
+            Ok(_) | Err(_) => String::new(),
         };
         let region = if region.trim().is_empty() {
             env_optional("AWS_REGION")

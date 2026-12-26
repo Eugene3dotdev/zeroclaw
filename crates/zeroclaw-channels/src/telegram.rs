@@ -25425,7 +25425,7 @@ mod tests {
             .and(path_regex(r"/bot[^/]+/sendMessage$"))
             .respond_with(
                 ResponseTemplate::new(200)
-                    .set_delay(Duration::from_millis(250))
+                    .set_delay(Duration::from_secs(5))
                     .set_body_json(serde_json::json!({
                         "ok": true,
                         "result": { "message_id": 66 }
@@ -25441,7 +25441,7 @@ mod tests {
             Arc::new(|| vec!["*".into()]),
             false,
         )
-        .with_api_base(mock_server.uri())
+        .with_mock_api_base(mock_server.uri())
         .with_approval_timeout_secs(120);
 
         let request = zeroclaw_api::channel::ChannelApprovalRequest {
@@ -25450,11 +25450,17 @@ mod tests {
             raw_arguments: None,
             position: None,
         };
+        let started = std::time::Instant::now();
         let attributed = ch
-            .request_approval_attributed_with_timeout("12345", &request, Duration::from_millis(100))
+            .request_approval_attributed_with_timeout("12345", &request, Duration::from_millis(200))
             .await
             .unwrap()
             .unwrap();
+
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "send-phase deadline must time out before the 5 s mock delay elapses"
+        );
 
         assert_eq!(
             attributed.response,

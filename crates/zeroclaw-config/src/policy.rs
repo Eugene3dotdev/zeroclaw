@@ -10493,6 +10493,10 @@ mod tests {
                 !policy.is_resolved_path_allowed(&alias),
                 "{name:?} alias to {target:?} must not be writable"
             );
+            // Remove each alias before testing the next case variant so
+            // case-insensitive filesystems (macOS APFS) do not hit EEXIST
+            // between `"nul"` and `"NUL"`.
+            std::fs::remove_file(&alias).unwrap();
         }
 
         // A bare foreign spelling gains nothing from its name: it is resolved

@@ -25,6 +25,8 @@ permissions:
 jobs:
   check:
     name: Compare AUR Version To Release
+    # Fork: only upstream publishes GitHub Releases and the zeroclawlabs AUR package.
+    if: github.repository == 'zeroclaw-labs/zeroclaw'
     runs-on: ubuntu-latest
     env:
       AUR_PACKAGE: zeroclawlabs
