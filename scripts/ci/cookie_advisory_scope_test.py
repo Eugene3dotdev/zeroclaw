@@ -68,6 +68,38 @@ def validate_features(features: list[str] | None) -> None:
         )
 
 
+def select_resolved_cookie_features(metadata: dict) -> list[str]:
+    packages = {package["id"]: package for package in metadata["packages"]}
+    matching_nodes = [
+        node
+        for node in metadata["resolve"]["nodes"]
+        if (
+            packages[node["id"]]["name"] == "cookie"
+            and packages[node["id"]]["version"] == EXPECTED_VULNERABLE_VERSION
+        )
+    ]
+    if len(matching_nodes) != 1:
+        raise SystemExit(
+            "expected exactly one cookie 0.16.2 resolve node, "
+            f"found {len(matching_nodes)}"
+        )
+
+    node = matching_nodes[0]
+    if "features" not in node:
+        raise SystemExit("cookie 0.16.2 resolve node is missing the features key")
+    features = node["features"]
+    if features is None:
+        raise SystemExit("cookie 0.16.2 resolve node has null features")
+    if not isinstance(features, list):
+        raise SystemExit("cookie 0.16.2 resolve node features must be a list")
+    if features:
+        raise SystemExit(
+            "cookie 0.16.2 enabled unexpected features: "
+            f"{sorted(features)}; PrivateJar requires the private feature"
+        )
+    return features
+
+
 def load_resolved_cookie_features(repo_root: Path) -> list[str] | None:
     result = subprocess.run(
         [
@@ -90,14 +122,7 @@ def load_resolved_cookie_features(repo_root: Path) -> list[str] | None:
         )
 
     metadata = json.loads(result.stdout)
-    packages = {package["id"]: package for package in metadata["packages"]}
-    matched: list[str] | None = None
-    for node in metadata["resolve"]["nodes"]:
-        package = packages[node["id"]]
-        if package["name"] == "cookie" and package["version"] == EXPECTED_VULNERABLE_VERSION:
-            matched = list(node.get("features") or [])
-            break
-    return matched
+    return select_resolved_cookie_features(metadata)
 
 
 class CookieAdvisoryScopeTest(unittest.TestCase):
@@ -124,6 +149,25 @@ class CookieAdvisoryScopeTest(unittest.TestCase):
                 "dependencies": ["cookie 0.18.3"],
             },
         ]
+
+    def fixture_metadata(self) -> dict:
+        return {
+            "packages": [
+                {
+                    "id": "cookie-0.16.2",
+                    "name": "cookie",
+                    "version": "0.16.2",
+                }
+            ],
+            "resolve": {
+                "nodes": [
+                    {
+                        "id": "cookie-0.16.2",
+                        "features": [],
+                    }
+                ]
+            },
+        }
 
     def test_version_boundary(self) -> None:
         cases = {
@@ -175,6 +219,45 @@ class CookieAdvisoryScopeTest(unittest.TestCase):
     def test_missing_resolve_node_fails_closed(self) -> None:
         with self.assertRaises(SystemExit):
             validate_features(None)
+
+    def test_resolved_cookie_empty_features_pass(self) -> None:
+        self.assertEqual(select_resolved_cookie_features(self.fixture_metadata()), [])
+
+    def test_resolved_cookie_missing_features_fails_closed(self) -> None:
+        metadata = self.fixture_metadata()
+        metadata["resolve"]["nodes"][0].pop("features")
+        with self.assertRaisesRegex(SystemExit, "missing the features key"):
+            select_resolved_cookie_features(metadata)
+
+    def test_resolved_cookie_null_features_fails_closed(self) -> None:
+        metadata = self.fixture_metadata()
+        metadata["resolve"]["nodes"][0]["features"] = None
+        with self.assertRaisesRegex(SystemExit, "null features"):
+            select_resolved_cookie_features(metadata)
+
+    def test_resolved_cookie_non_empty_features_fails_closed(self) -> None:
+        metadata = self.fixture_metadata()
+        metadata["resolve"]["nodes"][0]["features"] = ["private"]
+        with self.assertRaisesRegex(SystemExit, "unexpected features"):
+            select_resolved_cookie_features(metadata)
+
+    def test_duplicate_resolved_cookie_nodes_fail_closed(self) -> None:
+        metadata = self.fixture_metadata()
+        metadata["packages"].append(
+            {
+                "id": "cookie-0.16.2-duplicate",
+                "name": "cookie",
+                "version": "0.16.2",
+            }
+        )
+        metadata["resolve"]["nodes"].append(
+            {
+                "id": "cookie-0.16.2-duplicate",
+                "features": [],
+            }
+        )
+        with self.assertRaisesRegex(SystemExit, "exactly one"):
+            select_resolved_cookie_features(metadata)
 
 
 def main() -> None:
