@@ -52,10 +52,6 @@ Today `.github/labeler.yml` owns only path and scope labels such as `docs`, `ci`
 
 Size automation may recalculate on every pushed PR update so labels continue to describe the actual diff under review. #9345 owns the separate risk-classifier rollout. `pr-risk-labeler.yml` is the Phase 2 report-only workflow: it proposes a risk label, records matching high-risk globs, deterministic changed-line escalation rules, and #9530 evidence, reports current risk labels, surfaces `risk:manual` and `domain:security`, and performs no label or status mutation. Any future risk automation must honor `risk:manual` as a hard freeze: it cannot add, remove, or replace a PR's `risk:*` label until a maintainer removes the override.
 
-## Optional CI execution
-
-`ci:windows` is a maintainer-applied compute switch for advisory Windows tests on a PR, not a review or security approval. It is separate from the automatic `ci` path label. See [when to request Windows execution](./ci-and-actions.md#label-gated-advisory-windows-tests-windows-testsyml) for selection guidance, repeat-run behavior, and how to read the result.
-
 ## Cleanup protocol
 
 Label cleanup is a maintainer action, not a side effect of normal PR review.
