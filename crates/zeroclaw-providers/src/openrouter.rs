@@ -1346,8 +1346,7 @@ data: [DONE]
                 .accept()
                 .await
                 .expect("accept OpenRouter idle-timeout test request");
-            // Hyper 1.11.1 treats response bytes on an idle connection as
-            // UnexpectedMessage, so wait until the GET headers are complete.
+            // Wait until the GET headers are complete before writing the response.
             let mut request = Vec::new();
             let mut buf = [0u8; 1024];
             loop {

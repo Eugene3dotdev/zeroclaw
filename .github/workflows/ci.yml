@@ -1946,6 +1946,8 @@ jobs:
             | tar zxf - -C ~/.cargo/bin --strip-components=1
       - name: Validate scoped lru advisory exception
         run: python3 scripts/ci/lru_advisory_scope_test.py
+      - name: Validate scoped cookie advisory exception
+        run: python3 scripts/ci/cookie_advisory_scope_test.py
       - name: Check licenses, sources, and advisories
         run: cargo deny check
       - name: Lockfile integrity
