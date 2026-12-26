@@ -322,7 +322,7 @@ fn render_how_to(_policy: &ReviewCiPolicy, current: &str) -> anyhow::Result<Stri
 }
 
 fn render_reviewer_playbook(_policy: &ReviewCiPolicy, current: &str) -> anyhow::Result<String> {
-    let body = "- Duplicate local Cargo is not required when fresh required CI covers the same head, target, and feature set. Ask for extra validation only when it maps to a named gap in the required gate, such as macOS/Windows tests, cross-platform Clippy, desktop coverage, release target builds, stale CI beyond the [base-drift-only review case](../contributing/pr-review-protocol.md#ci-freshness-and-base-drift), or unavailable CI.";
+    let body = "- Duplicate local Cargo is not required when fresh required CI covers the same head, target, and feature set. Ask for extra validation only when it maps to a named gap in the required gate, such as macOS tests, cross-platform Clippy, desktop coverage, release target builds, stale CI beyond the [base-drift-only review case](../contributing/pr-review-protocol.md#ci-freshness-and-base-drift), or unavailable CI.";
     splice(current, "review-ci-evidence-playbook", body)
 }
 
