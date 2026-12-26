@@ -1331,7 +1331,7 @@ data: [DONE]
     #[tokio::test]
     async fn streaming_client_times_out_when_response_body_is_silent() {
         use futures_util::StreamExt as _;
-        use tokio::io::AsyncWriteExt;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
         use tokio::net::TcpListener;
 
         let _proxy_guard = crate::RuntimeProxyTestGuard::acquire().await;
@@ -1346,6 +1346,24 @@ data: [DONE]
                 .accept()
                 .await
                 .expect("accept OpenRouter idle-timeout test request");
+            // Hyper 1.11.1 treats response bytes on an idle connection as
+            // UnexpectedMessage, so wait until the GET headers are complete.
+            let mut request = Vec::new();
+            let mut buf = [0u8; 1024];
+            loop {
+                let n = socket
+                    .read(&mut buf)
+                    .await
+                    .expect("read OpenRouter idle-timeout test request");
+                assert!(
+                    n > 0,
+                    "OpenRouter idle-timeout test client closed before sending headers"
+                );
+                request.extend_from_slice(&buf[..n]);
+                if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    break;
+                }
+            }
             socket
                 .write_all(
                     b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n7\r\ninitial\r\n",

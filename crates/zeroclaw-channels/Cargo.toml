@@ -313,8 +313,8 @@ matrix-sdk = { version = "0.20.1", default-features = false, features = [
   "markdown",
   "sqlite",
 ] }
-matrix-sdk-base = { version = "0.20", default-features = false, features = ["e2e-encryption"] }
-matrix-sdk-test = "0.20"
+matrix-sdk-base = { version = "0.20.1", default-features = false, features = ["e2e-encryption"] }
+matrix-sdk-test = "0.20.1"
 rcgen = "0.13"
 rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }
 tempfile = "3.26"
