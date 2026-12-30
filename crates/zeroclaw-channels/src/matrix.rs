@@ -9345,6 +9345,7 @@ mod tests {
                 .mount(&server)
                 .await;
 
+            // The SDK can use the draft from /sync instead of fetching it again.
             Mock::given(method("GET"))
                 .and(path_regex(r"^/_matrix/client/(v3|r0)/rooms/.*/event/.*$"))
                 .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -9358,7 +9359,7 @@ mod tests {
                         "body": last_text
                     }
                 })))
-                .expect(1)
+                .expect(0..=1)
                 .mount(&server)
                 .await;
 
